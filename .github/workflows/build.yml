@@ -1,0 +1,56 @@
+name: Build iOS app
+
+on:
+  push:
+    branches:
+      - arena/bdbc168a-mg-play
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build .ipa
+    runs-on: macos-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Select latest Xcode
+        uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+
+      - name: Install xtool
+        run: brew install xtool-org/tap/xtool
+
+      - name: Show tool versions
+        run: |
+          xcodebuild -version
+          xtool --version || true
+
+      - name: Build .ipa (SwiftPM + xtool)
+        run: xtool dev build --ipa --configuration release
+
+      - name: Upload .ipa artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: MgPlay-ipa
+          path: xtool/*.ipa
+          if-no-files-found: error
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: v0.1.0
+        run: |
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            gh release upload "$RELEASE_TAG" xtool/*.ipa --clobber
+          else
+            gh release create "$RELEASE_TAG" xtool/*.ipa \
+              --title "MgPlay iOS $RELEASE_TAG" \
+              --notes "IPA gerado automaticamente no GitHub Actions com SwiftPM + xtool. Detalhes do build: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          fi
