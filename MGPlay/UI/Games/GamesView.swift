@@ -11,9 +11,15 @@ struct GamesView: View {
     @EnvironmentObject var settings: SettingsStore
     @State private var activeSession: PairedConsole?
 
-    private let sampleTiles: [(title: String, symbol: String, tint: Color)] = [
-        ("Remote Play", "play.tv.fill", Color(red: 0.25, green: 0.45, blue: 0.95)),
-        ("Share Play", "person.2.fill", Color(red: 0.85, green: 0.35, blue: 0.55)),
+    private struct Tile {
+        let title: String
+        let symbol: String
+        let tint: Color
+    }
+
+    private let sampleTiles: [Tile] = [
+        Tile(title: "Remote Play", symbol: "play.tv.fill", tint: Color(red: 0.25, green: 0.45, blue: 0.95)),
+        Tile(title: "Share Play", symbol: "person.2.fill", tint: Color(red: 0.85, green: 0.35, blue: 0.55)),
     ]
 
     var body: some View {
@@ -43,8 +49,9 @@ struct GamesView: View {
                         }
                     } else {
                         Card {
-                            ForEach(Array(consoleStore.consoles.enumerated()), id: \.element.id) { index, console in
+                            ForEach(consoleStore.consoles.indices, id: \.self) { index in
                                 if index > 0 { RowDivider() }
+                                let console = consoleStore.consoles[index]
                                 Button {
                                     activeSession = console
                                 } label: {

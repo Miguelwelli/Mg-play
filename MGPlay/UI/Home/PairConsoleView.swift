@@ -55,8 +55,9 @@ struct PairConsoleView: View {
                             }
                         } else {
                             Card {
-                                ForEach(Array(discovered.enumerated()), id: \.element.id) { index, console in
+                                ForEach(discovered.indices, id: \.self) { index in
                                     if index > 0 { RowDivider() }
+                                    let console = discovered[index]
                                     Button {
                                         selected = console
                                     } label: {

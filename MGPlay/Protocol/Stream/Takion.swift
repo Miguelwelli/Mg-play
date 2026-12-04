@@ -272,31 +272,28 @@ final class Takion {
     }
 
     func sendHeartbeat() throws {
-        // f5 (HEARTBEAT) as a protobuf TakionMessage: field 5, varint 1
-        let pb = Data([0x28, 0x01])
+        // HEARTBEAT (PayloadType 3) as a protobuf TakionMessage
+        let pb = Data(TakionMessage.encode(type: .heartbeat, payloadField: nil, payload: nil))
         try sendMessageData(payload: pb, channel: 1, chunkFlags: 1)
     }
 
     func sendIdrRequest() throws {
-        // f14 (IDRREQUEST)
-        var pb = Data()
-        pb.append(0x70)
-        pb.append(1)
+        // IDRREQUEST (PayloadType 25) on channel 2
+        let pb = Data(TakionMessage.encode(type: .idrRequest, payloadField: nil, payload: nil))
         try sendMessageData(payload: pb, channel: 2, chunkFlags: 1)
     }
 
     func sendStreamInfoAck() throws {
-        // f16 (STREAMINFOACK) on channel 9
-        let pb = Data([0x80, 0x01, 1])
+        // STREAMINFOACK (PayloadType 14) on channel 9
+        let pb = Data(TakionMessage.encode(type: .streamInfoAck, payloadField: nil, payload: nil))
         try sendMessageData(payload: pb, channel: 9, chunkFlags: 1)
     }
 
     func sendDisconnect(reason: String = "Client Disconnecting") throws {
-        // f17 (DISCONNECT) + disconnect_payload f2 { 1: string }
-        var pb = Data([0x88, 0x01, 1])
-        pb.append(0x12)
-        pb.appendUInt8(UInt8(reason.utf8.count))
-        pb.append(contentsOf: reason.utf8)
+        // DISCONNECT (PayloadType 8) + disconnect_payload f2 { 1: string }
+        let sub = PBWriter()
+        sub.putString(1, reason)
+        let pb = Data(TakionMessage.encode(type: .disconnect, payloadField: 10, payload: sub.bytes))
         try sendMessageData(payload: pb, channel: 1, chunkFlags: 1)
     }
 

@@ -77,7 +77,7 @@ enum PSRegist {
         case .fwPre7, .fw7: path = "/sce/rp/regist"
         default: path = "/sie/ps4/rp/sess/rgst"
         }
-        var header = "POST \(path) HTTP/1.1\r\n HTTP/1.1\r\n"
+        var header = "POST \(path) HTTP/1.1\r\n"
         header += "HOST: \(host)\r\n"
         header += "User-Agent: remoteplay Windows\r\n"
         header += "Connection: close\r\n"

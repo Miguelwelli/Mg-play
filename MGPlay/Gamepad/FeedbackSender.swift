@@ -175,7 +175,7 @@ final class FeedbackSender {
         for i in 1..<4 where abs(q[i]) > abs(q[largest]) {
             largest = i
         }
-        var r: UInt32 = (q[largest] < 0 ? 1 : 0) | (UInt32(largest) << 1)
+        var r: UInt32 = UInt32(q[largest] < 0 ? 1 : 0) | (UInt32(largest) << 1)
         let sqrtHalf = Float(0.7071067811865476)
         for i in 0..<3 {
             let qi = i < largest ? i : i + 1

@@ -38,8 +38,8 @@ struct StreamSessionView: View {
             // Virtual gamepad
             if session.state == .streaming {
                 VirtualGamepadView(state: $padState,
-                                   opacity: settings.gamepadOpacity,
-                                   scale: CGFloat(settings.gamepadScale))
+                                   opacity: settings.gamepadOpacity / 100,
+                                   scale: CGFloat(settings.gamepadScale / 100))
                     .onChange(of: padState) { newState in
                         session.setControllerState(newState)
                     }
@@ -151,11 +151,12 @@ struct StreamSessionView: View {
             }
         GCController.startWirelessControllerDiscovery {}
         Timer.scheduledTimer(withTimeInterval: 0.05, repeats: true) { timer in
-            guard session.state == .streaming else {
+            switch session.state {
+            case .failed, .idle:
                 timer.invalidate()
-                return
+            default:
+                pollControllers()
             }
-            pollControllers()
         }
     }
 

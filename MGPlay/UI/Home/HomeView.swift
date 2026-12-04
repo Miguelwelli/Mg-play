@@ -64,9 +64,9 @@ struct HomeView: View {
                         }
                     } else {
                         Card {
-                            ForEach(Array(consoleStore.consoles.enumerated()), id: \.element.id) { index, console in
+                            ForEach(consoleStore.consoles.indices, id: \.self) { index in
                                 if index > 0 { RowDivider() }
-                                consoleRow(console)
+                                consoleRow(consoleStore.consoles[index])
                             }
                         }
 

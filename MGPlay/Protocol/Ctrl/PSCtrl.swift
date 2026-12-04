@@ -160,7 +160,8 @@ final class PSCtrl {
     }
 
     private func handle(type: UInt16, payload: [UInt8]) {
-        switch CtrlMessageType(rawValue: type) {
+        guard let kind = CtrlMessageType(rawValue: type) else { return }
+        switch kind {
         case .login:
             if let state = payload.first {
                 if state == 0 {

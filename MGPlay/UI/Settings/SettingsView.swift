@@ -134,8 +134,9 @@ struct LanguageView: View {
             Theme.background.ignoresSafeArea()
             ScrollView {
                 Card {
-                    ForEach(Array(options.enumerated()), id: \.element) { index, option in
+                    ForEach(options.indices, id: \.self) { index in
                         if index > 0 { RowDivider() }
+                        let option = options[index]
                         Button {
                             settings.language = option
                         } label: {
@@ -222,8 +223,9 @@ struct ConsolesSettingsView: View {
                             .foregroundColor(Theme.secondaryText)
                             .padding(24)
                     } else {
-                        ForEach(Array(consoleStore.consoles.enumerated()), id: \.element.id) { index, console in
+                        ForEach(consoleStore.consoles.indices, id: \.self) { index in
                             if index > 0 { RowDivider() }
+                            let console = consoleStore.consoles[index]
                             SettingsRow(icon: "playstation.logo", title: console.nickname,
                                         subtitle: console.host, showChevron: false)
                                 .contextMenu {

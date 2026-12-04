@@ -33,8 +33,13 @@ final class VideoReceiver {
         lock.lock()
         defer { lock.unlock() }
 
-        let sourceCount = packet.unitsInFrameTotal - packet.unitsInFrameFEC
-        guard sourceCount > 0, packet.unitIndex < sourceCount else { return }
+        let sourceCount: Int
+        if packet.unitsInFrameTotal >= packet.unitsInFrameFEC {
+            sourceCount = Int(packet.unitsInFrameTotal &- packet.unitsInFrameFEC)
+        } else {
+            return
+        }
+        guard sourceCount > 0, Int(packet.unitIndex) < sourceCount else { return }
 
         // Drop everything older than the current frame when a new one starts
         if let last = lastFrameIndex, packet.frameIndex != last {
@@ -53,7 +58,7 @@ final class VideoReceiver {
 
         var frame = frames[packet.frameIndex] ?? PartialFrame()
         frame.sourceCount = sourceCount
-        frame.units[packet.unitIndex] = packet.data
+        frame.units[Int(packet.unitIndex)] = [UInt8](packet.data)
         frames[packet.frameIndex] = frame
 
         if frame.units.count == sourceCount {
@@ -109,7 +114,7 @@ final class AudioReceiver {
         let unitSize = packet.audioUnitSize
         let sourceCount = packet.audioSourceUnitsCount
         guard unitSize > 0, sourceCount > 0 else { return }
-        guard packet.data.count == unitSize * packet.unitsInFrameTotal else { return }
+        guard packet.data.count == unitSize * Int(packet.unitsInFrameTotal) else { return }
 
         lock.lock()
         let last = lastFrameIndex

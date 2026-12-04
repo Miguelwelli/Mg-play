@@ -150,8 +150,8 @@ final class SettingsStore: ObservableObject {
 
     init() {
         language = defaults.string(forKey: "set.language") ?? "Automatic"
-        gamepadOpacity = defaults.object(forKey: "set.gamepadOpacity") as? Double ?? 0.75
-        gamepadScale = defaults.object(forKey: "set.gamepadScale") as? Double ?? 1.0
+        gamepadOpacity = min(max(defaults.object(forKey: "set.gamepadOpacity") as? Double ?? 75, 20), 100)
+        gamepadScale = min(max(defaults.object(forKey: "set.gamepadScale") as? Double ?? 100, 70), 130)
         gamepadHapticsEnabled = defaults.object(forKey: "set.gamepadHaptics") as? Bool ?? true
         physicalControllerEnabled = defaults.object(forKey: "set.physicalController") as? Bool ?? true
         videoQuality = VideoQualityOption(rawValue: defaults.string(forKey: "set.videoQuality") ?? "") ?? .q1080p60
