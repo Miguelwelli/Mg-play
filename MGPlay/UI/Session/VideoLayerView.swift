@@ -29,6 +29,12 @@ final class VideoLayerUIView: UIView {
         if displayLayer.status == .failed {
             displayLayer.flush()
         }
+        var formatDesc: CMVideoFormatDescription?
+        CMVideoFormatDescriptionCreateForImageBuffer(
+            allocator: kCFAllocatorDefault,
+            imageBuffer: pixelBuffer,
+            formatDescriptionOut: &formatDesc)
+        guard let fmtDesc = formatDesc else { return }
         var sampleBuffer: CMSampleBuffer?
         var timing = CMSampleTimingInfo(duration: CMTime(value: 1, timescale: 60),
                                         presentationTimeStamp: lastPresentationTime,
@@ -37,7 +43,7 @@ final class VideoLayerUIView: UIView {
         let status = CMSampleBufferCreateReadyWithImageBuffer(
             allocator: kCFAllocatorDefault,
             imageBuffer: pixelBuffer,
-            formatDescription: nil,
+            formatDescription: fmtDesc,
             sampleTiming: &timing,
             sampleBufferOut: &sampleBuffer)
         guard status == noErr, let buffer = sampleBuffer else { return }
