@@ -1,4 +1,4 @@
 version: 1
-bundleID: com.miguelwelli.mgplay
+bundleID: com.mgplay.xtoybox
 infoPath: Info.plist
-iconPath: Resources/AppIcon.png
+iconPath: MGPlay/Assets.xcassets/AppIcon.appiconset/AppIcon.png

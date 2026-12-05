@@ -17,7 +17,9 @@ let package = Package(
     ],
     targets: [
         .target(
-            name: "MgPlay"
+            name: "MgPlay",
+            path: "MGPlay",
+            exclude: ["Assets.xcassets"]
         ),
     ]
 )
