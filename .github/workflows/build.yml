@@ -33,7 +33,19 @@ jobs:
           xtool --version || true
 
       - name: Build .ipa (SwiftPM + xtool)
-        run: xtool dev build --ipa --configuration release
+        shell: bash
+        run: |
+          set +e
+          xtool dev build --ipa --configuration release 2>&1 | tee build.log
+          status=${PIPESTATUS[0]}
+          set -e
+          if [ "$status" -ne 0 ]; then
+            { grep -Ei 'error:|failed|cannot |not found|invalid |unable ' build.log || true; } \
+              | head -15 | sed -e 's/^/::error title=xtool build::/' || true
+            tail -n 15 build.log | sed -e 's/^/::error title=build log tail::/' || true
+            echo "::error title=Build failed::xtool dev build saiu com exit code ${status}"
+            exit "$status"
+          fi
 
       - name: Upload .ipa artifact
         uses: actions/upload-artifact@v4
