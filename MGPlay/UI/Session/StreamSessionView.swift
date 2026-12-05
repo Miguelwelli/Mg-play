@@ -7,6 +7,8 @@
 import SwiftUI
 import Combine
 import GameController
+import Photos
+import ReplayKit
 
 struct StreamSessionView: View {
     let console: PairedConsole
@@ -19,6 +21,9 @@ struct StreamSessionView: View {
     @State private var showEditController = false
     @State private var pinInput = ""
     @State private var showPinAlert = false
+    @State private var isRecording = false
+    @State private var showInfoAlert = false
+    @State private var infoAlertText = ""
 
     var body: some View {
         ZStack {
@@ -89,7 +94,18 @@ struct StreamSessionView: View {
                         },
                         onPSMenu: {
                             session.goHome()
-                        })
+                        },
+                        onScreenshot: {
+                            takeScreenshot()
+                        },
+                        onRecord: {
+                            toggleRecording()
+                        },
+                        onMicInfo: {
+                            infoAlertText = "Microphone streaming to the console is not supported yet."
+                            showInfoAlert = true
+                        },
+                        isRecording: isRecording)
                     .padding(.trailing, 12)
                 }
                 .transition(.move(edge: .trailing).combined(with: .opacity))
@@ -123,14 +139,23 @@ struct StreamSessionView: View {
         .sheet(isPresented: $showEditController) {
             VirtualGamepadSettingsView(settings: settings)
         }
+        .alert("Notice", isPresented: $showInfoAlert) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(infoAlertText)
+        }
+        .onChange(of: settings.fitMode) { mode in
+            renderer.fitMode = mode
+        }
     }
 
     // MARK: - Start
 
     private func start() {
-        session.onPixelBuffer = { pb in
-            renderer.enqueue(pb)
+        session.onSampleBuffer = { sb in
+            renderer.enqueue(sb)
         }
+        renderer.fitMode = settings.fitMode
         let sessionSettings = RemoteSession.SessionSettings(
             profile: settings.videoQuality.profile,
             volume: Float(settings.volume / 100))
@@ -140,6 +165,50 @@ struct StreamSessionView: View {
     }
 
     @StateObject private var renderer = VideoRenderer()
+
+    // MARK: - Screenshot & recording
+
+    private func takeScreenshot() {
+        guard let image = renderer.layerView?.snapshotImage() else { return }
+        saveToPhotos(image: image)
+    }
+
+    private func saveToPhotos(image: UIImage) {
+        PHPhotoLibrary.requestAuthorization(for: .addOnly) { status in
+            guard status == .authorized || status == .limited else { return }
+            PHPhotoLibrary.shared().performChanges {
+                PHAssetChangeRequest.creationRequestForAsset(from: image)
+            }
+        }
+    }
+
+    private func toggleRecording() {
+        let recorder = RPScreenRecorder.shared()
+        guard recorder.isAvailable else {
+            infoAlertText = "Screen recording is not available on this device."
+            showInfoAlert = true
+            return
+        }
+        if isRecording {
+            let url = FileManager.default.temporaryDirectory
+                .appendingPathComponent("mgplay-\(Int(Date().timeIntervalSince1970)).mp4")
+            recorder.stopRecording(withOutput: url) { error in
+                DispatchQueue.main.async { isRecording = false }
+                guard error == nil else { return }
+                PHPhotoLibrary.requestAuthorization(for: .addOnly) { status in
+                    guard status == .authorized || status == .limited else { return }
+                    PHPhotoLibrary.shared().performChanges {
+                        PHAssetCreationRequest.forAsset()
+                            .addResource(with: .video, fileURL: url, options: nil)
+                    }
+                }
+            }
+        } else {
+            recorder.startRecording { error in
+                DispatchQueue.main.async { isRecording = (error == nil) }
+            }
+        }
+    }
 
     // MARK: - Physical controllers
 

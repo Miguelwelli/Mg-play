@@ -18,7 +18,7 @@ struct HomeView: View {
             Theme.background.ignoresSafeArea()
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    Text("MG Play")
+                    Text("Mg Play")
                         .font(.system(size: 40, weight: .heavy))
                         .foregroundColor(.white)
                         .padding(.horizontal, 36)

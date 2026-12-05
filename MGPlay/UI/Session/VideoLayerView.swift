@@ -2,18 +2,17 @@
 //  MGPlay
 //
 //  UIViewRepresentable wrapping AVSampleBufferDisplayLayer for
-//  low-latency video rendering of decoded pixel buffers.
+//  low-latency video rendering (the layer performs the H.264 decode).
 //
 
 import SwiftUI
 import AVFoundation
-import CoreVideo
+import CoreMedia
+import UIKit
 
 final class VideoLayerUIView: UIView {
     static override var layerClass: AnyClass { AVSampleBufferDisplayLayer.self }
     var displayLayer: AVSampleBufferDisplayLayer { layer as! AVSampleBufferDisplayLayer }
-
-    private var lastPresentationTime = CMTime.zero
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -25,24 +24,33 @@ final class VideoLayerUIView: UIView {
         fatalError("init(coder:) has not been implemented")
     }
 
-    func enqueue(pixelBuffer: CVPixelBuffer) {
+    func enqueue(_ sampleBuffer: CMSampleBuffer) {
         if displayLayer.status == .failed {
             displayLayer.flush()
         }
-        var sampleBuffer: CMSampleBuffer?
-        var timing = CMSampleTimingInfo(duration: CMTime(value: 1, timescale: 60),
-                                        presentationTimeStamp: lastPresentationTime,
-                                        decodeTimeStamp: .invalid)
-        lastPresentationTime = CMTimeAdd(lastPresentationTime, CMTime(value: 1, timescale: 60))
-        let status = CMSampleBufferCreateReadyWithImageBuffer(
-            allocator: kCFAllocatorDefault,
-            imageBuffer: pixelBuffer,
-            formatDescription: nil,
-            sampleTiming: &timing,
-            sampleBufferOut: &sampleBuffer)
-        guard status == noErr, let buffer = sampleBuffer else { return }
-        if displayLayer.isReadyForMoreMediaData {
-            displayLayer.enqueue(buffer)
+        displayLayer.enqueue(sampleBuffer)
+    }
+
+    func applyFit(_ mode: String) {
+        switch mode {
+        case "Fill":
+            displayLayer.videoGravity = .resizeAspectFill
+        case "Stretch":
+            displayLayer.videoGravity = .resize
+        default:
+            displayLayer.videoGravity = .resizeAspect
+        }
+    }
+
+    /// Capture the currently displayed frame (used by the Screenshot button).
+    func snapshotImage() -> UIImage? {
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = UIScreen.main.scale
+        let renderer = UIGraphicsImageRenderer(bounds: bounds, format: format)
+        return renderer.image { ctx in
+            UIColor.black.setFill()
+            ctx.fill(bounds)
+            layer.render(in: ctx.cgContext)
         }
     }
 }
@@ -51,8 +59,13 @@ final class VideoLayerUIView: UIView {
 final class VideoRenderer: ObservableObject {
     weak var layerView: VideoLayerUIView?
 
-    func enqueue(_ pixelBuffer: CVPixelBuffer) {
-        layerView?.enqueue(pixelBuffer: pixelBuffer)
+    /// Fit mode shown in the session menu ("Original" / "Fill" / "Stretch").
+    @Published var fitMode: String = "Original" {
+        didSet { layerView?.applyFit(fitMode) }
+    }
+
+    func enqueue(_ sampleBuffer: CMSampleBuffer) {
+        layerView?.enqueue(sampleBuffer)
     }
 }
 
@@ -62,10 +75,13 @@ struct VideoLayerView: UIViewRepresentable {
     func makeUIView(context: Context) -> VideoLayerUIView {
         let view = VideoLayerUIView()
         renderer.layerView = view
+        view.applyFit(renderer.fitMode)
         return view
     }
 
-    func updateUIView(_ uiView: VideoLayerUIView, context: Context) {}
+    func updateUIView(_ uiView: VideoLayerUIView, context: Context) {
+        uiView.applyFit(renderer.fitMode)
+    }
 
     static func dismantleUIView(_ uiView: VideoLayerUIView, coordinator: ()) {
         uiView.removeFromSuperview()

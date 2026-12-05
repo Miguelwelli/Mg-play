@@ -1,4 +1,4 @@
-# XTOYBOX (MGPlay)
+# Mg Play (MGPlay)
 
 Cliente open-source de **PS Remote Play** para iPhone/iPad, inspirado no PS Remote Play oficial e no [Chiaki](https://github.com/chiaki-ng/chiaki-ng). Pareie seu iPhone com um PS4 pela rede local, espelhe a tela e o som do console e controle o jogo com um **gamepad virtual na tela** (ou um controle físico), com menu de opções em tempo real.
 
@@ -16,7 +16,7 @@ Cliente open-source de **PS Remote Play** para iPhone/iPad, inspirado no PS Remo
 
 1. Instale o **Xcode 16 ou superior** (macOS).
 2. Faça o clone deste repositório e abra `MGPlay.xcodeproj`.
-3. Em *Signing & Capabilities*, selecione seu **Team** (deixe o bundle id ou mude `com.mgplay.xtoybox`).
+3. Em *Signing & Capabilities*, selecione seu **Team** (deixe o bundle id ou mude `com.mgplay.mgplay`).
 4. Conecte o iPhone (iOS 16+) e rode (⌘R).
 
 > O projeto usa *file system synchronized groups* (formato do Xcode 16). Se preferir, há um `project.yml` para regenerar com [XcodeGen](https://github.com/yonaskolb/XcodeGen) (`xcodegen generate`).

@@ -6,7 +6,7 @@
 //
 
 import Foundation
-import CoreVideo
+import CoreMedia
 
 final class VideoReceiver {
     private let decoder = VideoDecoder()
@@ -18,8 +18,8 @@ final class VideoReceiver {
     private var lastFrameIndex: UInt16?
     private let lock = NSLock()
 
-    /// Called for every decoded pixel buffer (may be on a background thread).
-    var onPixelBuffer: ((CVPixelBuffer) -> Void)?
+    /// Called for every assembled video sample buffer (may be on a background thread).
+    var onSampleBuffer: ((CMSampleBuffer) -> Void)?
     /// Called when a frame is lost so the session can request an IDR.
     var onFrameLost: (() -> Void)?
     var framesDecoded: Int = 0
@@ -73,8 +73,8 @@ final class VideoReceiver {
                 }
             }
             framesDecoded += 1
-            decoder.submit(frame: assembled) { [weak self] pixelBuffer in
-                self?.onPixelBuffer?(pixelBuffer)
+            decoder.submit(frame: assembled) { [weak self] sampleBuffer in
+                self?.onSampleBuffer?(sampleBuffer)
             }
         }
     }

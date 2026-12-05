@@ -7,6 +7,7 @@
 
 import Foundation
 import CommonCrypto
+import Security
 
 enum AES128 {
     /// Encrypt/decrypt one or more 16-byte blocks with AES-128-ECB (no padding).

@@ -107,7 +107,7 @@ struct SettingsView: View {
                             NavigationLink {
                                 AboutView()
                             } label: {
-                                SettingsRow(icon: "info.circle", title: "About XTOYBOX",
+                                SettingsRow(icon: "info.circle", title: "About Mg Play",
                                             value: "1.2.4")
                             }
                             .buttonStyle(.plain)
@@ -422,7 +422,7 @@ struct AboutView: View {
                         .font(.system(size: 60, weight: .medium))
                         .foregroundColor(.white)
                         .padding(.top, 40)
-                    Text("XTOYBOX")
+                    Text("Mg Play")
                         .font(.system(size: 28, weight: .heavy))
                         .foregroundColor(.white)
                     Text("Version 1.2.4")

@@ -7,7 +7,7 @@
 
 import Foundation
 import Combine
-import CoreVideo
+import CoreMedia
 
 enum SessionState: Equatable {
     case idle
@@ -26,7 +26,7 @@ final class RemoteSession: ObservableObject {
     @Published var loginPinIncorrect = false
 
     /// Decoded pixel buffers for the video layer (delivered on main thread).
-    var onPixelBuffer: ((CVPixelBuffer) -> Void)?
+    var onSampleBuffer: ((CMSampleBuffer) -> Void)?
 
     private var ctrl: PSCtrl?
     private var stream: StreamConnection?
@@ -142,11 +142,11 @@ final class RemoteSession: ObservableObject {
         let loginSemaphore = DispatchSemaphore(value: 0)
         var loginError: String?
         ctrl.onLoginSuccess = { loginSemaphore.signal() }
-        ctrl.onLoginPinRequired = {
-            DispatchQueue.main.async { self.needsLoginPin = true }
+        ctrl.onLoginPinRequired = { [weak self] in
+            DispatchQueue.main.async { self?.needsLoginPin = true }
         }
-        ctrl.onLoginPinIncorrect = {
-            DispatchQueue.main.async { self.loginPinIncorrect = true }
+        ctrl.onLoginPinIncorrect = { [weak self] in
+            DispatchQueue.main.async { self?.loginPinIncorrect = true }
         }
         ctrl.onSessionId = { [weak self] id in
             self?.sessionId = id
@@ -210,9 +210,9 @@ final class RemoteSession: ObservableObject {
                                     rpcrypt: rpcrypt,
                                     ecdh: keys,
                                     profile: settings.profile)
-        conn.onPixelBuffer = { [weak self] pb in
+        conn.onSampleBuffer = { [weak self] sb in
             DispatchQueue.main.async {
-                self?.onPixelBuffer?(pb)
+                self?.onSampleBuffer?(sb)
             }
         }
         conn.onLog = { [weak self] msg in

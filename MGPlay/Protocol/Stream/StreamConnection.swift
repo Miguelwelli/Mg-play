@@ -6,7 +6,7 @@
 //
 
 import Foundation
-import CoreVideo
+import CoreMedia
 
 struct StreamProfile {
     var width: Int
@@ -26,7 +26,7 @@ final class StreamConnection {
     // Callbacks (may fire on background threads)
     var onVideoHeader: (([UInt8]) -> Void)?
     var onAudioHeader: (([UInt8]) -> Void)?
-    var onPixelBuffer: ((CVPixelBuffer) -> Void)?
+    var onSampleBuffer: ((CMSampleBuffer) -> Void)?
     var onLog: ((String) -> Void)?
     var onFatal: ((String) -> Void)?
     var onFpsChange: ((Int) -> Void)?
@@ -104,8 +104,8 @@ final class StreamConnection {
                 self?.handleAV(packet)
             }
 
-            videoReceiver.onPixelBuffer = { [weak self] pb in
-                self?.onPixelBuffer?(pb)
+            videoReceiver.onSampleBuffer = { [weak self] sb in
+                self?.onSampleBuffer?(sb)
             }
             videoReceiver.onFrameLost = { [weak self] in
                 self?.packetsLostInterval &+= 1

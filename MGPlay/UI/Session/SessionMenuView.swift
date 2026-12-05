@@ -22,6 +22,10 @@ struct SessionMenuView: View {
     var onQuit: () -> Void
     var onEditController: () -> Void
     var onPSMenu: () -> Void
+    var onScreenshot: () -> Void
+    var onRecord: () -> Void
+    var onMicInfo: () -> Void
+    var isRecording: Bool = false
 
     @State private var tab: SessionMenuTab = .game
 
@@ -105,10 +109,11 @@ struct SessionMenuView: View {
     private var gameTab: some View {
         VStack(spacing: 16) {
             HStack(spacing: 12) {
-                actionCircle(icon: "mic", label: "Microphone") {}
-                actionCircle(icon: "gamecontroller", label: "Controller") {}
-                actionCircle(icon: "camera", label: "Screenshot") {}
-                actionCircle(icon: "record.circle", label: "Record") {}
+                actionCircle(icon: "mic", label: "Microphone", action: onMicInfo)
+                actionCircle(icon: "gamecontroller", label: "Controller", action: onEditController)
+                actionCircle(icon: "camera", label: "Screenshot", action: onScreenshot)
+                actionCircle(icon: isRecording ? "stop.circle.fill" : "record.circle",
+                             label: "Record", action: onRecord)
             }
 
             panel {

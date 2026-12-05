@@ -1,22 +1,22 @@
 //  VideoDecoder.swift
 //  MGPlay
 //
-//  H.264 decoding via VideoToolbox, rendering through an
-//  AVSampleBufferDisplayLayer. Handles both AVCC and Annex-B inputs.
+//  Turns assembled H.264 access units into CMSampleBuffers for
+//  AVSampleBufferDisplayLayer (which performs the hardware decode).
+//  Handles both AVCC and Annex-B inputs.
 //
 
 import Foundation
-import AVFoundation
-import VideoToolbox
 import CoreMedia
+import CoreVideo
 
 final class VideoDecoder {
-    private var session: VTDecompressionSession?
     private var formatDesc: CMVideoFormatDescription?
     private var lastSPS: [UInt8]?
     private var lastPPS: [UInt8]?
+    private var ptsCounter: Int64 = 0
 
-    /// Frames decoded per second (approximate, updated by the receiver).
+    /// Called after a sample buffer was produced (used for the FPS counter).
     var onFrameDecoded: (() -> Void)?
 
     // MARK: - Header (extradata) handling
@@ -84,46 +84,14 @@ final class VideoDecoder {
         }
         guard status == noErr, let desc = desc else { return }
         formatDesc = desc
-        rebuildSession(format: desc)
-    }
-
-    private func rebuildSession(format: CMVideoFormatDescription) {
-        if let old = session {
-            VTDecompressionSessionInvalidate(old)
-            session = nil
-        }
-        var callback = VTDecompressionOutputCallbackRecord()
-        callback.decompressionOutputCallback = { _, _, status, _, imageBuffer, _, _ in
-            // Frames are delivered synchronously via VTDecompressionSessionDecodeFrame's
-            // output handler in our usage; this callback is unused.
-            _ = status
-            _ = imageBuffer
-        }
-        callback.decompressionOutputRefCon = nil
-        let attrs: [CFString: Any] = [
-            kCVPixelBufferPixelFormatTypeKey: kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange,
-        ]
-        var newSession: VTDecompressionSession?
-        let status = VTDecompressionSessionCreate(
-            allocator: kCFAllocatorDefault,
-            formatDescription: format,
-            decoderSpecification: nil,
-            imageBufferAttributes: attrs as CFDictionary,
-            outputCallback: &callback,
-            decompressionSessionOut: &newSession)
-        if status == noErr {
-            session = newSession
-        }
     }
 
     // MARK: - Frame submission
 
-    /// Feed one assembled H.264 access unit. `nalus` are length-prefixed or
+    /// Feed one assembled H.264 access unit. `nalus` may be length-prefixed or
     /// Annex-B; this method normalizes to AVCC length-prefixed.
-    /// `emit` receives decoded CVPixelBuffers (on an internal queue).
-    func submit(frame data: [UInt8], emit: @escaping (CVPixelBuffer) -> Void) {
-        guard let formatDesc = formatDesc, let session = session else { return }
-
+    /// `emit` receives display-ready sample buffers (on an internal thread).
+    func submit(frame data: [UInt8], emit: @escaping (CMSampleBuffer) -> Void) {
         // If the frame carries its own parameter sets (IDR with inline SPS/PPS), pick them up.
         let nalus = splitNALUs(data)
         for nalu in nalus {
@@ -135,11 +103,10 @@ final class VideoDecoder {
                 lastPPS = nalu
             }
         }
-        if let sps = lastSPS, let pps = lastPPS {
-            if formatDesc == nil || self.formatDesc == nil {
-                setParameterSets(sps: sps, pps: pps)
-            }
+        if formatDesc == nil, let sps = lastSPS, let pps = lastPPS {
+            setParameterSets(sps: sps, pps: pps)
         }
+        guard let formatDesc = formatDesc else { return }
 
         // Rebuild AVCC sample: 4-byte length prefix per non-parameter-set NALU
         var sample = [UInt8]()
@@ -153,7 +120,7 @@ final class VideoDecoder {
         guard !sample.isEmpty else { return }
 
         var blockBuffer: CMBlockBuffer?
-        // Let CMBlockBuffer allocate its own memory (safe across async decode)
+        // Let CMBlockBuffer allocate its own memory (safe across threads)
         let bbStatus = CMBlockBufferCreateWithMemoryBlock(
             allocator: kCFAllocatorDefault,
             memoryBlock: nil,
@@ -170,28 +137,35 @@ final class VideoDecoder {
         }
         guard copyStatus == kCMBlockBufferNoErr else { return }
 
+        // Synthetic monotonic timestamps at 60 fps scale (displayed immediately).
+        var timing = CMSampleTimingInfo(
+            duration: CMTime(value: 1, timescale: 60),
+            presentationTimeStamp: CMTime(value: ptsCounter, timescale: 60),
+            decodeTimeStamp: .invalid)
+        ptsCounter += 1
+
         var sampleBuffer: CMSampleBuffer?
-        var sampleSize = sample.count
         let sbStatus = CMSampleBufferCreateReady(
             allocator: kCFAllocatorDefault,
             dataBuffer: block,
             formatDescription: formatDesc,
             sampleCount: 1,
-            sampleTimingEntryCount: 0,
-            sampleTimingArray: nil,
+            sampleTimingEntryCount: 1,
+            sampleTimingArray: &timing,
             sampleSizeEntryCount: 1,
-            sampleSizeArray: &sampleSize,
+            sampleSizeArray: [sample.count],
             sampleBufferOut: &sampleBuffer)
         guard sbStatus == noErr, let sb = sampleBuffer else { return }
 
-        var flagsOut = VTDecodeInfoFlags()
-        let decodeStatus = session.decodeFrame(
-            sb,
-            infoFlagsOut: &flagsOut) { _, status, _, imageBuffer, _, _ in
-                guard status == noErr, let image = imageBuffer else { return }
-                emit(image)
+        // Show each frame as soon as it arrives (live stream).
+        if let raw = CMSampleBufferGetSampleAttachmentsArray(sb, createIfNecessary: true) {
+            let attachments = raw as NSArray
+            if let dict = attachments.firstObject as? NSMutableDictionary {
+                dict[kCMSampleAttachmentKey_DisplayImmediately] = kCFBooleanTrue
             }
-        _ = decodeStatus
+        }
+
+        emit(sb)
         onFrameDecoded?()
     }
 
@@ -245,9 +219,8 @@ final class VideoDecoder {
     }
 
     func invalidate() {
-        if let old = session {
-            VTDecompressionSessionInvalidate(old)
-        }
-        session = nil
+        formatDesc = nil
+        lastSPS = nil
+        lastPPS = nil
     }
 }

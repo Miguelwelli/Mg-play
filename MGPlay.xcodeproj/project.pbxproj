@@ -254,9 +254,10 @@
 				DEVELOPMENT_TEAM = "";
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_KEY_CFBundleDisplayName = XTOYBOX;
+				INFOPLIST_KEY_CFBundleDisplayName = "Mg Play";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.games";
-				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "MG Play discovers and connects to your PS4 on the local network to stream Remote Play.";
+				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Mg Play discovers and connects to your PS4 on the local network to stream Remote Play.";
+				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "Mg Play saves your screenshots and recordings to Photos.";
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UIStatusBarHidden = YES;
@@ -268,7 +269,7 @@
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 1.2.4;
-				PRODUCT_BUNDLE_IDENTIFIER = com.mgplay.xtoybox;
+				PRODUCT_BUNDLE_IDENTIFIER = com.mgplay.mgplay;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_VERSION = 5.0;
@@ -286,9 +287,10 @@
 				DEVELOPMENT_TEAM = "";
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_KEY_CFBundleDisplayName = XTOYBOX;
+				INFOPLIST_KEY_CFBundleDisplayName = "Mg Play";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.games";
-				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "MG Play discovers and connects to your PS4 on the local network to stream Remote Play.";
+				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Mg Play discovers and connects to your PS4 on the local network to stream Remote Play.";
+				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "Mg Play saves your screenshots and recordings to Photos.";
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UIStatusBarHidden = YES;
@@ -300,7 +302,7 @@
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 1.2.4;
-				PRODUCT_BUNDLE_IDENTIFIER = com.mgplay.xtoybox;
+				PRODUCT_BUNDLE_IDENTIFIER = com.mgplay.mgplay;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_VERSION = 5.0;
