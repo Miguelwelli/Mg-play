@@ -41,7 +41,7 @@ enum AES128 {
         var ivMut = iv
         let rc = CCCryptorCreateWithMode(
             CCOperation(encrypt ? kCCEncrypt : kCCDecrypt),
-            CCMode(kCCModeCFB128),
+            CCMode(kCCModeCFB),
             CCAlgorithm(kCCAlgorithmAES128),
             CCPadding(ccNoPadding),
             &ivMut,
@@ -61,8 +61,10 @@ enum AES128 {
             }
         }
         var finalMoved = 0
-        _ = out.withUnsafeMutableBufferPointer { outBuf in
-            CCCryptorFinal(ref, outBuf.baseAddress + moved, out.count - moved, &finalMoved)
+        if !out.isEmpty {
+            out.withUnsafeMutableBufferPointer { outBuf in
+                _ = CCCryptorFinal(ref, outBuf.baseAddress! + moved, out.count - moved, &finalMoved)
+            }
         }
         return out
     }
