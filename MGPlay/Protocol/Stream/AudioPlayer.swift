@@ -121,7 +121,7 @@ final class AudioPlayer {
                 ctx.pointee.pktDesc.mStartOffset = 0
                 ctx.pointee.pktDesc.mVariableFramesInPacket = 0
                 ctx.pointee.pktDesc.mDataByteSize = UInt32(ctx.pointee.data.count)
-                pd.pointee = &ctx.pointee.pktDesc
+                pd.pointee = UnsafeMutablePointer(&ctx.pointee.pktDesc)
             }
             return noErr
         }
