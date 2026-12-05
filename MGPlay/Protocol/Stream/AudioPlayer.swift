@@ -118,9 +118,10 @@ final class AudioPlayer {
             list[0].mDataByteSize = UInt32(ctx.pointee.data.count)
 
             if let pd = packetDescriptions {
-                pd.pointee.mStartOffset = 0
-                pd.pointee.mVariableFramesInPacket = 0
-                pd.pointee.mDataByteSize = UInt32(ctx.pointee.data.count)
+                ctx.pointee.pktDesc.mStartOffset = 0
+                ctx.pointee.pktDesc.mVariableFramesInPacket = 0
+                ctx.pointee.pktDesc.mDataByteSize = UInt32(ctx.pointee.data.count)
+                pd.pointee = &ctx.pointee.pktDesc
             }
             return noErr
         }
@@ -154,6 +155,7 @@ final class AudioPlayer {
         var data: UnsafeMutableBufferPointer<UInt8>
         var channels: Int
         var consumed: Bool
+        var pktDesc = AudioStreamPacketDescription()
     }
 
     func stop() {
