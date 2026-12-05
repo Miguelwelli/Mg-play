@@ -192,6 +192,14 @@ final class FeedbackSender {
     // MARK: - History events
 
     private func recordHistory(from old: ControllerState, to new: ControllerState) {
+        // Touch events first (chiaki order), then releases, presses, triggers.
+        if old.touchActive != new.touchActive || old.touchX != new.touchX || old.touchY != new.touchY {
+            if new.touchActive {
+                pushTouch(down: new.touchActive, id: new.touchId, x: new.touchX, y: new.touchY)
+            } else if old.touchActive {
+                pushTouch(down: false, id: old.touchId, x: old.touchX, y: old.touchY)
+            }
+        }
         // Releases first, then presses, then analog triggers (chiaki order).
         for (type, mask) in buttonEventOrder {
             if old.buttons & mask != 0 && new.buttons & mask == 0 {
@@ -229,6 +237,22 @@ final class FeedbackSender {
         (.touchpad, ControllerButton.touchpad.rawValue),
         (.ps, ControllerButton.ps.rawValue),
     ]
+
+    private func pushTouch(down: Bool, id: UInt8, x: UInt16, y: UInt16) {
+        let event = FeedbackHistoryEvent(bytes: [
+            down ? 0xd0 : 0xc0,
+            id & 0x7f,
+            UInt8(x >> 4),
+            UInt8((x & 0xf) << 4) | UInt8(y >> 8),
+            UInt8(y & 0xff),
+        ])
+        historySeqNum &+= 1
+        historyEvents.append(event)
+        if historyEvents.count > FeedbackSender.historyResendCount {
+            historyEvents.removeFirst(historyEvents.count - FeedbackSender.historyResendCount)
+        }
+        sendHistoryPacket()
+    }
 
     private func pushEvent(type: FeedbackEventType, pressed: Bool, analog: UInt8) {
         var event = FeedbackHistoryEvent(bytes: [0x80])

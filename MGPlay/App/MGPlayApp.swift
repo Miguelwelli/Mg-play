@@ -1,5 +1,5 @@
 //  MGPlayApp.swift
-//  MGPlay
+//  Mg Play
 //
 //  App entry point.
 //
@@ -11,6 +11,7 @@ import AVFoundation
 struct MGPlayApp: App {
     @StateObject private var consoleStore = ConsoleStore()
     @StateObject private var settings = SettingsStore()
+    @StateObject private var toast = ToastCenter()
 
     init() {
         // Configure audio after the first frame renders: activating the audio
@@ -18,6 +19,7 @@ struct MGPlayApp: App {
         DispatchQueue.main.async {
             try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .default, options: [.mixWithOthers])
             try? AVAudioSession.sharedInstance().setActive(true)
+            Haptics.enabled = true
         }
     }
 
@@ -26,7 +28,11 @@ struct MGPlayApp: App {
             RootView()
                 .environmentObject(consoleStore)
                 .environmentObject(settings)
+                .environmentObject(toast)
                 .preferredColorScheme(.dark)
+                .onAppear {
+                    Haptics.enabled = settings.gamepadHapticsEnabled
+                }
         }
     }
 }

@@ -267,7 +267,9 @@ final class RemoteSession: ObservableObject {
         defer { tcp.closeConnection() }
 
         let path = console.target.isPre10 ? "/sce/rp/session" : "/sie/ps4/rp/sess/init"
-        let keyHex = Bytes.hex(console.registKey)
+        // chiaki hex-encodes the regist key only up to its first zero byte
+        let keyBytes = console.registKey.prefix { $0 != 0 }
+        let keyHex = Bytes.hex(Array(keyBytes))
         let request = """
         GET \(path) HTTP/1.1\r
         Host: \(console.host):9295\r

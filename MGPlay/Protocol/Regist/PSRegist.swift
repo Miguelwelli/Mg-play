@@ -53,6 +53,8 @@ enum PSRegist {
                        pin: UInt32) throws -> RegisteredHost {
         // 1. UDP search ("SRC2") — the console only answers while the Add Device screen is open.
         try search(host: host)
+        // The console doesn't accept the TCP request immediately after the search.
+        Thread.sleep(forTimeInterval: 0.1)
 
         // 2. TCP connection
         let tcp = TCPClient()
@@ -77,12 +79,12 @@ enum PSRegist {
         case .fwPre7, .fw7: path = "/sce/rp/regist"
         default: path = "/sie/ps4/rp/sess/rgst"
         }
-        var header = "POST \(path) HTTP/1.1\r\n"
-        header += "HOST: \(host)\r\n"
+        var header = "POST \(path) HTTP/1.1\r\n HTTP/1.1\r\n"
+        header += "HOST: 10.0.2.15\r\n"
         header += "User-Agent: remoteplay Windows\r\n"
         header += "Connection: close\r\n"
         header += "Content-Length: \(payload.count)\r\n"
-        if !target.isPre10 {
+        if target != .fwPre7 {
             header += "RP-Version: \(target.rpVersionString)\r\n"
         }
         header += "\r\n"
@@ -141,10 +143,15 @@ enum PSRegist {
             try sock.send([UInt8]("SRC2".utf8 + [0]))
             let deadline = Date().addingTimeInterval(3)
             while Date() < deadline {
-                let data = try sock.recv(256, timeoutMs: 3000)
-                if data.count >= 4, data[0] == UInt8(ascii: "R"), data[1] == UInt8(ascii: "E"),
-                   data[2] == UInt8(ascii: "S"), data[3] == UInt8(ascii: "2") {
-                    return
+                do {
+                    let data = try sock.recv(256, timeoutMs: 3000)
+                    if data.count >= 4, data[0] == UInt8(ascii: "R"), data[1] == UInt8(ascii: "E"),
+                       data[2] == UInt8(ascii: "S"), data[3] == UInt8(ascii: "2") {
+                        return
+                    }
+                    // any other datagram: keep waiting for RES2
+                } catch {
+                    break
                 }
             }
         } catch {
@@ -176,9 +183,11 @@ enum PSRegist {
             buf.replaceSubrange(0x191..<0x199, with: aero[0..<8])
         }
 
-        // Inner header
+        // Inner header — match chiaki: older firmware prefers the online id when given.
         let inner: String
-        if let accountId = psnAccountId, accountId.count == 8, !target.isPre10 || psnOnlineId == nil {
+        if let onlineId = psnOnlineId, !onlineId.isEmpty, target.isPre10 {
+            inner = "Client-Type: Windows\r\nNp-Online-Id: \(onlineId)\r\n"
+        } else if let accountId = psnAccountId, accountId.count == 8 {
             let b64 = Bytes.base64(accountId)
             let clientType = target.isPre10
                 ? "Windows"

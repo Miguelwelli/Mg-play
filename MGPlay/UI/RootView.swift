@@ -1,16 +1,18 @@
 //  RootView.swift
-//  MGPlay
+//  Mg Play
 //
-//  Floating pill tab bar (Home / Games / Settings) like the reference.
+//  Two-tab shell: Home and Settings, with a floating tab bar and toast host.
 //
 
 import SwiftUI
 
 enum AppTab: Int {
-    case home, games, settings
+    case home, settings
 }
 
 struct RootView: View {
+    @EnvironmentObject var settings: SettingsStore
+    @EnvironmentObject var toast: ToastCenter
     @State private var tab: AppTab = .home
 
     var body: some View {
@@ -20,62 +22,62 @@ struct RootView: View {
             Group {
                 switch tab {
                 case .home: HomeView()
-                case .games: GamesView()
                 case .settings: SettingsView()
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
 
-            FloatingTabBar(tab: $tab)
-                .padding(.bottom, 10)
+            if let message = toast.message {
+                VStack {
+                    Spacer()
+                    ToastView(text: message)
+                }
+                .transition(.opacity)
+                .allowsHitTesting(false)
+            }
+
+            TabBar(tab: $tab)
+                .padding(.horizontal, 40)
+                .padding(.bottom, 8)
         }
         .preferredColorScheme(.dark)
     }
 }
 
-struct FloatingTabBar: View {
+private struct TabBar: View {
+    @EnvironmentObject var settings: SettingsStore
     @Binding var tab: AppTab
 
     var body: some View {
         HStack(spacing: 0) {
-            tabButton(.home, icon: "house.fill", label: "Home")
-            tabButton(.games, icon: "gamecontroller.fill", label: "Games")
-            tabButton(.settings, icon: "gearshape.fill", label: "Settings")
+            tabButton(.home, icon: "house.fill", label: settings.t(.tabHome))
+            tabButton(.settings, icon: "gearshape.fill", label: settings.t(.tabSettings))
         }
-        .padding(10)
+        .padding(6)
         .background(
             Capsule()
-                .fill(Color(red: 0.13, green: 0.13, blue: 0.14))
-                .overlay(
-                    Capsule().stroke(Color.white.opacity(0.08), lineWidth: 1)
-                )
+                .fill(Color(red: 0.13, green: 0.13, blue: 0.17))
+                .overlay(Capsule().stroke(Color.white.opacity(0.08), lineWidth: 1))
                 .shadow(color: .black.opacity(0.5), radius: 16, y: 8)
         )
-        .frame(maxWidth: 420)
     }
 
     private func tabButton(_ target: AppTab, icon: String, label: String) -> some View {
         Button {
+            Haptics.tap()
             withAnimation(.easeInOut(duration: 0.15)) { tab = target }
         } label: {
-            VStack(spacing: 3) {
+            HStack(spacing: 8) {
                 Image(systemName: icon)
-                    .font(.system(size: 22, weight: .semibold))
+                    .font(.system(size: 17, weight: .semibold))
                 Text(label)
-                    .font(.system(size: 13, weight: .bold))
+                    .font(.system(size: 15, weight: .bold))
             }
-            .foregroundColor(tab == target ? .white : Theme.secondaryText)
+            .foregroundColor(tab == target ? .white : Theme.textSecondary)
             .frame(maxWidth: .infinity)
-            .padding(.vertical, 10)
+            .padding(.vertical, 11)
             .background(
-                ZStack {
-                    if tab == target {
-                        Circle()
-                            .fill(Theme.accent.opacity(0.28))
-                            .frame(width: 62, height: 62)
-                            .blur(radius: 2)
-                    }
-                }
+                Capsule().fill(tab == target ? Theme.accent : Color.clear)
             )
         }
         .buttonStyle(.plain)

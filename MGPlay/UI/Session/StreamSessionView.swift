@@ -1,7 +1,8 @@
 //  StreamSessionView.swift
-//  MGPlay
+//  Mg Play
 //
-//  Full-screen streaming: video layer + virtual gamepad + session menu.
+//  Full-screen streaming: video, touchpad-on-screen, virtual gamepad,
+//  session panel and capture actions.
 //
 
 import SwiftUI
@@ -9,16 +10,18 @@ import Combine
 import GameController
 import Photos
 import ReplayKit
+import AVFoundation
 
 struct StreamSessionView: View {
     let console: PairedConsole
     @EnvironmentObject var settings: SettingsStore
+    @EnvironmentObject var toast: ToastCenter
     @Environment(\.dismiss) private var dismiss
 
     @StateObject private var session = RemoteSession()
+    @StateObject private var renderer = VideoRenderer()
     @State private var padState = ControllerState.idle
     @State private var showMenu = false
-    @State private var showEditController = false
     @State private var pinInput = ""
     @State private var showPinAlert = false
     @State private var isRecording = false
@@ -29,13 +32,20 @@ struct StreamSessionView: View {
         ZStack {
             Color.black.ignoresSafeArea()
 
-            // Video
-            VideoLayerView(renderer: renderer)
-                .ignoresSafeArea()
+            // Video + touchpad gestures
+            GeometryReader { geo in
+                VideoLayerView(renderer: renderer)
+                    .ignoresSafeArea()
+                    .overlay(
+                        touchPadLayer(size: geo.size)
+                    )
+            }
 
-            // Failure overlay
+            // Status overlays
             if case .failed(let message) = session.state {
-                failureOverlay(message)
+                statusOverlay(icon: "exclamationmark.triangle.fill",
+                              title: settings.t(.connectionFailed),
+                              message: message)
             } else if case .connecting(let message) = session.state {
                 connectingOverlay(message)
             }
@@ -50,103 +60,123 @@ struct StreamSessionView: View {
                     }
 
                 if settings.showOnScreenIndicator {
-                    onScreenIndicator
+                    statsOverlay
                 }
             }
 
-            // Menu trigger button
+            // Top bar
             VStack {
                 HStack {
-                    Spacer()
                     Button {
-                        withAnimation(.easeOut(duration: 0.15)) { showMenu.toggle() }
+                        Haptics.tap()
+                        session.stop()
+                        dismiss()
                     } label: {
-                        Image(systemName: showMenu ? "xmark" : "ellipsis")
-                            .font(.system(size: 18, weight: .bold))
+                        Image(systemName: "xmark")
+                            .font(.system(size: 16, weight: .bold))
                             .foregroundColor(.white)
-                            .frame(width: 48, height: 48)
+                            .frame(width: 44, height: 44)
                             .background(Circle().fill(Color.black.opacity(0.55)))
-                            .overlay(Circle().stroke(Color.white.opacity(0.18), lineWidth: 1))
+                            .overlay(Circle().stroke(Color.white.opacity(0.15), lineWidth: 1))
                     }
                     .buttonStyle(.plain)
-                    .padding(.top, 60)
-                    .padding(.trailing, 18)
+
+                    Spacer()
+
+                    Button {
+                        Haptics.tap()
+                        withAnimation(.easeOut(duration: 0.18)) { showMenu.toggle() }
+                    } label: {
+                        Image(systemName: showMenu ? "xmark" : "slider.horizontal.3")
+                            .font(.system(size: 16, weight: .bold))
+                            .foregroundColor(.white)
+                            .frame(width: 44, height: 44)
+                            .background(Circle().fill(Color.black.opacity(0.55)))
+                            .overlay(Circle().stroke(Color.white.opacity(0.15), lineWidth: 1))
+                    }
+                    .buttonStyle(.plain)
                 }
+                .padding(.horizontal, 18)
+                .padding(.top, 54)
                 Spacer()
             }
 
-            // Session menu panel
+            // Session panel
             if showMenu {
-                HStack {
+                VStack {
                     Spacer()
                     SessionMenuView(
-                        consoleName: console.nickname,
-                        isPresented: $showMenu,
-                        settings: settings,
                         session: session,
+                        isRecording: isRecording,
+                        onScreenshot: { takeScreenshot() },
+                        onRecord: { toggleRecording() },
+                        onPSHome: { session.goHome() },
                         onQuit: {
                             session.stop()
                             dismiss()
-                        },
-                        onEditController: {
-                            showMenu = false
-                            showEditController = true
-                        },
-                        onPSMenu: {
-                            session.goHome()
-                        },
-                        onScreenshot: {
-                            takeScreenshot()
-                        },
-                        onRecord: {
-                            toggleRecording()
-                        },
-                        onMicInfo: {
-                            infoAlertText = "Microphone streaming to the console is not supported yet."
-                            showInfoAlert = true
-                        },
-                        isRecording: isRecording)
-                    .padding(.trailing, 12)
+                        })
+                    .environmentObject(settings)
+                    .padding(.horizontal, 12)
+                    .padding(.bottom, 12)
                 }
-                .transition(.move(edge: .trailing).combined(with: .opacity))
+                .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
         .statusBarHidden(true)
         .persistentSystemOverlays(.hidden)
-        .onAppear {
-            start()
-        }
-        .onDisappear {
-            session.stop()
-        }
+        .onAppear { start() }
+        .onDisappear { session.stop() }
         .onChange(of: session.needsLoginPin) { needed in
             if needed { showPinAlert = true }
         }
-        .alert("Console login PIN", isPresented: $showPinAlert) {
+        .onChange(of: settings.volume) { session.setVolume(Float($0 / 100)) }
+        .onChange(of: settings.imageBrightness) { renderer.brightness = $0 }
+        .onChange(of: settings.fitMode) { renderer.fitMode = $0 }
+        .alert("PIN", isPresented: $showPinAlert) {
             TextField("PIN", text: $pinInput)
                 .keyboardType(.numberPad)
-            Button("Send") {
+            Button(settings.t(.ok)) {
                 session.submitLoginPin(pinInput)
                 pinInput = ""
             }
-            Button("Cancel", role: .cancel) {
+            Button(settings.t(.cancel), role: .cancel) {
                 session.stop()
                 dismiss()
             }
         } message: {
-            Text("Your PS4 requires a login PIN to start Remote Play.")
+            Text(settings.t(.pairingCode))
         }
-        .sheet(isPresented: $showEditController) {
-            VirtualGamepadSettingsView(settings: settings)
-        }
-        .alert("Notice", isPresented: $showInfoAlert) {
-            Button("OK", role: .cancel) {}
+        .alert(settings.t(.errorTitle), isPresented: $showInfoAlert) {
+            Button(settings.t(.ok), role: .cancel) {}
         } message: {
             Text(infoAlertText)
         }
-        .onChange(of: settings.fitMode) { mode in
-            renderer.fitMode = mode
-        }
+    }
+
+    // MARK: - Touchpad on screen
+
+    private func touchPadLayer(size: CGSize) -> some View {
+        Color.clear
+            .contentShape(Rectangle())
+            .gesture(
+                DragGesture(minimumDistance: 0)
+                    .onChanged { value in
+                        guard settings.gameTouch != .off else { return }
+                        guard size.width > 0, size.height > 0 else { return }
+                        var s = padState
+                        s.touchActive = true
+                        s.touchId = 0
+                        s.touchX = UInt16(max(0, min(1919, Int(value.location.x / size.width * 1919))))
+                        s.touchY = UInt16(max(0, min(941, Int(value.location.y / size.height * 941))))
+                        padState = s
+                    }
+                    .onEnded { _ in
+                        guard settings.gameTouch != .off else { return }
+                        var s = padState
+                        s.touchActive = false
+                        padState = s
+                    }
+            )
     }
 
     // MARK: - Start
@@ -156,6 +186,10 @@ struct StreamSessionView: View {
             renderer.enqueue(sb)
         }
         renderer.fitMode = settings.fitMode
+        renderer.brightness = settings.imageBrightness
+
+        configureAudio()
+
         let sessionSettings = RemoteSession.SessionSettings(
             profile: settings.videoQuality.profile,
             volume: Float(settings.volume / 100))
@@ -164,50 +198,18 @@ struct StreamSessionView: View {
         setupPhysicalControllers()
     }
 
-    @StateObject private var renderer = VideoRenderer()
-
-    // MARK: - Screenshot & recording
-
-    private func takeScreenshot() {
-        guard let image = renderer.layerView?.snapshotImage() else { return }
-        saveToPhotos(image: image)
-    }
-
-    private func saveToPhotos(image: UIImage) {
-        PHPhotoLibrary.requestAuthorization(for: .addOnly) { status in
-            guard status == .authorized || status == .limited else { return }
-            PHPhotoLibrary.shared().performChanges {
-                PHAssetChangeRequest.creationRequestForAsset(from: image)
-            }
+    private func configureAudio() {
+        var options: AVAudioSession.CategoryOptions = []
+        if settings.playWithOtherApps {
+            options.insert(.mixWithOthers)
         }
-    }
-
-    private func toggleRecording() {
-        let recorder = RPScreenRecorder.shared()
-        guard recorder.isAvailable else {
-            infoAlertText = "Screen recording is not available on this device."
-            showInfoAlert = true
-            return
-        }
-        if isRecording {
-            let url = FileManager.default.temporaryDirectory
-                .appendingPathComponent("mgplay-\(Int(Date().timeIntervalSince1970)).mp4")
-            recorder.stopRecording(withOutput: url) { error in
-                DispatchQueue.main.async { isRecording = false }
-                guard error == nil else { return }
-                PHPhotoLibrary.requestAuthorization(for: .addOnly) { status in
-                    guard status == .authorized || status == .limited else { return }
-                    PHPhotoLibrary.shared().performChanges {
-                        PHAssetCreationRequest.forAsset()
-                            .addResource(with: .video, fileURL: url, options: nil)
-                    }
-                }
-            }
+        if settings.highQualityBluetooth {
+            options.insert(.allowBluetoothA2DP)
         } else {
-            recorder.startRecording { error in
-                DispatchQueue.main.async { isRecording = (error == nil) }
-            }
+            options.insert(.allowBluetooth)
         }
+        try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .default, options: options)
+        try? AVAudioSession.sharedInstance().setActive(true)
     }
 
     // MARK: - Physical controllers
@@ -264,74 +266,116 @@ struct StreamSessionView: View {
         Int16(clamping: Int(max(-1, min(1, v)) * 32767))
     }
 
+    // MARK: - Capture
+
+    private func takeScreenshot() {
+        guard let image = renderer.layerView?.snapshotImage() else { return }
+        PHPhotoLibrary.requestAuthorization(for: .addOnly) { status in
+            guard status == .authorized || status == .limited else { return }
+            PHPhotoLibrary.shared().performChanges {
+                PHAssetChangeRequest.creationRequestForAsset(from: image)
+            } completionHandler: { success, _ in
+                DispatchQueue.main.async {
+                    if success { toast.show(settings.t(.screenshotSaved)) }
+                }
+            }
+        }
+    }
+
+    private func toggleRecording() {
+        let recorder = RPScreenRecorder.shared()
+        guard recorder.isAvailable else {
+            infoAlertText = settings.t(.notAvailable)
+            showInfoAlert = true
+            return
+        }
+        if isRecording {
+            let url = FileManager.default.temporaryDirectory
+                .appendingPathComponent("mgplay-\(Int(Date().timeIntervalSince1970)).mp4")
+            recorder.stopRecording(withOutput: url) { error in
+                DispatchQueue.main.async { isRecording = false }
+                guard error == nil else { return }
+                PHPhotoLibrary.requestAuthorization(for: .addOnly) { status in
+                    guard status == .authorized || status == .limited else { return }
+                    PHPhotoLibrary.shared().performChanges {
+                        PHAssetCreationRequest.forAsset()
+                            .addResource(with: .video, fileURL: url, options: nil)
+                    } completionHandler: { success, _ in
+                        DispatchQueue.main.async {
+                            if success { toast.show(settings.t(.recordingSaved)) }
+                        }
+                    }
+                }
+            }
+        } else {
+            recorder.startRecording { error in
+                DispatchQueue.main.async {
+                    isRecording = (error == nil)
+                    if error == nil { toast.show(settings.t(.recordingStarted)) }
+                }
+            }
+        }
+    }
+
     // MARK: - Overlays
 
     private func connectingOverlay(_ message: String) -> some View {
         ZStack {
-            Color.black.opacity(0.75).ignoresSafeArea()
-            VStack(spacing: 18) {
-                ProgressView()
-                    .scaleEffect(1.4)
-                    .tint(Theme.accent)
+            Color.black.opacity(0.72).ignoresSafeArea()
+            VStack(spacing: 16) {
+                ProgressView().scaleEffect(1.3).tint(Theme.accent)
                 Text(message)
-                    .font(.system(size: 18, weight: .semibold))
+                    .font(.system(size: 17, weight: .semibold))
                     .foregroundColor(.white)
                     .multilineTextAlignment(.center)
-                Button("Cancel") {
+                Button(settings.t(.cancel)) {
                     session.stop()
                     dismiss()
                 }
-                .font(.system(size: 16, weight: .bold))
-                .foregroundColor(Theme.secondaryText)
+                .font(.system(size: 15, weight: .bold))
+                .foregroundColor(Theme.textSecondary)
             }
-            .padding(40)
+            .padding(36)
         }
     }
 
-    private func failureOverlay(_ message: String) -> some View {
+    private func statusOverlay(icon: String, title: String, message: String) -> some View {
         ZStack {
             Color.black.opacity(0.82).ignoresSafeArea()
-            VStack(spacing: 18) {
-                Image(systemName: "exclamationmark.triangle.fill")
-                    .font(.system(size: 42))
+            VStack(spacing: 16) {
+                Image(systemName: icon)
+                    .font(.system(size: 40))
                     .foregroundColor(Theme.danger)
-                Text("Connection failed")
-                    .font(.system(size: 22, weight: .heavy))
+                Text(title)
+                    .font(.system(size: 21, weight: .heavy))
                     .foregroundColor(.white)
                 Text(message)
-                    .font(.system(size: 16))
-                    .foregroundColor(Theme.secondaryText)
+                    .font(.system(size: 15))
+                    .foregroundColor(Theme.textSecondary)
                     .multilineTextAlignment(.center)
-                Button {
+                ActionButton(title: settings.t(.close), style: .primary) {
                     session.stop()
                     dismiss()
-                } label: {
-                    Text("Close")
-                        .font(.system(size: 18, weight: .bold))
-                        .foregroundColor(.black)
-                        .padding(.horizontal, 34)
-                        .padding(.vertical, 13)
-                        .background(Capsule().fill(Theme.accent))
                 }
-                .buttonStyle(.plain)
+                .padding(.horizontal, 30)
             }
-            .padding(40)
+            .padding(36)
         }
     }
 
-    private var onScreenIndicator: some View {
+    private var statsOverlay: some View {
         VStack {
             Spacer()
-            HStack(spacing: 14) {
+            HStack(spacing: 12) {
                 Text("\(session.statsFps) FPS")
                 Text(String(format: "%.1f Mb/s", session.statsBitrateMbps))
             }
-            .font(.system(size: 13, weight: .bold, design: .monospaced))
+            .font(.system(size: 12, weight: .bold, design: .monospaced))
             .foregroundColor(.white)
-            .padding(.horizontal, 16)
-            .padding(.vertical, 8)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 7)
             .background(Capsule().fill(Color.black.opacity(0.55)))
-            .padding(.bottom, 40)
+            .padding(.bottom, 36)
         }
     }
 }

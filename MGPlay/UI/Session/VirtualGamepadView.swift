@@ -1,8 +1,7 @@
 //  VirtualGamepadView.swift
-//  MGPlay
+//  Mg Play
 //
-//  On-screen DualShock-style controls: two analog sticks, d-pad,
-//  face buttons, shoulders/triggers and the center buttons.
+//  On-screen DualShock-style controls with press/release events.
 //
 
 import SwiftUI
@@ -13,47 +12,46 @@ struct VirtualGamepadView: View {
     var scale: CGFloat
 
     var body: some View {
-        GeometryReader { geo in
+        GeometryReader { _ in
             ZStack {
-                // Left cluster
+                // Left cluster: stick + d-pad
                 HStack(alignment: .bottom) {
-                    VStack(spacing: 18 * scale) {
-                        AnalogStick(compact: false) { x, y in
-                            state.leftX = stickValue(x)
-                            state.leftY = stickValue(y)
-                        }
-                        .frame(width: 130 * scale, height: 130 * scale)
+                    AnalogStick { x, y in
+                        state.leftX = stickValue(x)
+                        state.leftY = stickValue(y)
                     }
+                    .frame(width: 128 * scale, height: 128 * scale)
+
                     DPadView(state: $state)
-                        .frame(width: 150 * scale, height: 150 * scale)
+                        .frame(width: 148 * scale, height: 148 * scale)
                 }
-                .padding(.leading, 34 * scale)
-                .padding(.bottom, 26 * scale)
+                .padding(.leading, 30 * scale)
+                .padding(.bottom, 24 * scale)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
 
-                // Right cluster
+                // Right cluster: face buttons + stick
                 HStack(alignment: .bottom) {
                     VStack(spacing: 10 * scale) {
-                        HStack(spacing: 34 * scale) {
+                        HStack(spacing: 32 * scale) {
                             PadButton(label: "✕", button: .cross, state: $state)
                             PadButton(label: "△", button: .pyramid, state: $state)
                         }
-                        HStack(spacing: 34 * scale) {
+                        HStack(spacing: 32 * scale) {
                             PadButton(label: "□", button: .box, state: $state)
                             PadButton(label: "○", button: .moon, state: $state)
                         }
                     }
-                    AnalogStick(compact: false) { x, y in
+                    AnalogStick { x, y in
                         state.rightX = stickValue(x)
                         state.rightY = stickValue(y)
                     }
-                    .frame(width: 130 * scale, height: 130 * scale)
+                    .frame(width: 128 * scale, height: 128 * scale)
                 }
-                .padding(.trailing, 34 * scale)
-                .padding(.bottom, 26 * scale)
+                .padding(.trailing, 30 * scale)
+                .padding(.bottom, 24 * scale)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
 
-                // Shoulders (top corners)
+                // Shoulders / triggers
                 VStack {
                     HStack {
                         VStack(spacing: -8 * scale) {
@@ -68,24 +66,23 @@ struct VirtualGamepadView: View {
                     }
                     Spacer()
                 }
-                .padding(.horizontal, 30 * scale)
-                .padding(.top, 16 * scale)
+                .padding(.horizontal, 26 * scale)
+                .padding(.top, 12 * scale)
 
                 // Center buttons
                 VStack {
                     Spacer()
-                    HStack(spacing: 42 * scale) {
+                    HStack(spacing: 38 * scale) {
                         SmallPadButton(icon: "square.and.arrow.down", button: .share, state: $state)
                         SmallPadButton(icon: "capsule.portrait", button: .touchpad, state: $state)
                         SmallPadButton(icon: "playstation.logo", button: .ps, state: $state)
                         SmallPadButton(icon: "line.3.horizontal", button: .options, state: $state)
                     }
-                    .padding(.bottom, 12 * scale)
+                    .padding(.bottom, 10 * scale)
                 }
             }
         }
         .opacity(opacity)
-        .allowsHitTesting(true)
     }
 
     private func stickValue(_ v: Float) -> Int16 {
@@ -97,7 +94,6 @@ struct VirtualGamepadView: View {
 // MARK: - Analog stick
 
 struct AnalogStick: View {
-    var compact: Bool
     var onChange: (Float, Float) -> Void = { _, _ in }
     @State private var offset: CGSize = .zero
 
@@ -106,11 +102,11 @@ struct AnalogStick: View {
             let radius = geo.size.width / 2
             ZStack {
                 Circle()
-                    .fill(Color.white.opacity(0.10))
-                    .overlay(Circle().stroke(Color.white.opacity(0.25), lineWidth: 2))
+                    .fill(Color.white.opacity(0.09))
+                    .overlay(Circle().stroke(Theme.accent.opacity(0.35), lineWidth: 2))
                 Circle()
-                    .fill(Color.white.opacity(0.32))
-                    .frame(width: geo.size.width * 0.48, height: geo.size.width * 0.48)
+                    .fill(Color.white.opacity(0.28))
+                    .frame(width: geo.size.width * 0.46, height: geo.size.width * 0.46)
                     .offset(offset)
             }
             .gesture(
@@ -122,9 +118,7 @@ struct AnalogStick: View {
                         let maxDist = radius * 0.62
                         let clamped = dist > maxDist ? maxDist / dist : 1
                         offset = CGSize(width: dx * clamped, height: dy * clamped)
-                        let nx = Float((dx * clamped) / maxDist)
-                        let ny = Float((dy * clamped) / maxDist)
-                        onChange(nx, ny)
+                        onChange(Float((dx * clamped) / maxDist), Float((dy * clamped) / maxDist))
                     }
                     .onEnded { _ in
                         withAnimation(.spring(response: 0.18, dampingFraction: 0.7)) {
@@ -144,22 +138,18 @@ struct DPadView: View {
 
     var body: some View {
         ZStack {
-            dpadButton("chevron.up", button: .dpadUp)
-                .offset(y: -50)
-            dpadButton("chevron.down", button: .dpadDown)
-                .offset(y: 50)
-            dpadButton("chevron.left", button: .dpadLeft)
-                .offset(x: -50)
-            dpadButton("chevron.right", button: .dpadRight)
-                .offset(x: 50)
-            RoundedRectangle(cornerRadius: 14)
-                .fill(Color.white.opacity(0.12))
-                .frame(width: 44, height: 44)
+            dpadButton("chevron.up", button: .dpadUp).offset(y: -48)
+            dpadButton("chevron.down", button: .dpadDown).offset(y: 48)
+            dpadButton("chevron.left", button: .dpadLeft).offset(x: -48)
+            dpadButton("chevron.right", button: .dpadRight).offset(x: 48)
+            RoundedRectangle(cornerRadius: 13)
+                .fill(Color.white.opacity(0.10))
+                .frame(width: 42, height: 42)
         }
     }
 
     private func dpadButton(_ icon: String, button: ControllerButton) -> some View {
-        PressButton(size: 56) { pressed in
+        PressButton(size: 54) { pressed in
             if pressed {
                 state.buttons |= button.rawValue
             } else {
@@ -167,7 +157,7 @@ struct DPadView: View {
             }
         } label: {
             Image(systemName: icon)
-                .font(.system(size: 22, weight: .heavy))
+                .font(.system(size: 21, weight: .heavy))
                 .foregroundColor(.white)
         }
     }
@@ -181,7 +171,7 @@ struct PadButton: View {
     @Binding var state: ControllerState
 
     var body: some View {
-        PressButton(size: 62) { pressed in
+        PressButton(size: 60) { pressed in
             if pressed {
                 state.buttons |= button.rawValue
             } else {
@@ -189,7 +179,7 @@ struct PadButton: View {
             }
         } label: {
             Text(label)
-                .font(.system(size: 26, weight: .bold))
+                .font(.system(size: 25, weight: .bold))
                 .foregroundColor(.white)
         }
     }
@@ -201,7 +191,7 @@ struct ShoulderButton: View {
     @Binding var state: ControllerState
 
     var body: some View {
-        PressButton(size: 96, height: 42, cornerRadius: 16) { pressed in
+        PressButton(size: 92 * 1.0, height: 40, cornerRadius: 15) { pressed in
             if pressed {
                 state.buttons |= button.rawValue
             } else {
@@ -209,7 +199,7 @@ struct ShoulderButton: View {
             }
         } label: {
             Text(label)
-                .font(.system(size: 17, weight: .bold))
+                .font(.system(size: 16, weight: .bold))
                 .foregroundColor(.white)
         }
     }
@@ -221,11 +211,11 @@ struct TriggerButton: View {
     @Binding var state: ControllerState
 
     var body: some View {
-        PressButton(size: 74, height: 34, cornerRadius: 14) { pressed in
+        PressButton(size: 72, height: 32, cornerRadius: 13) { pressed in
             if isL2 { state.l2 = pressed ? 255 : 0 } else { state.r2 = pressed ? 255 : 0 }
         } label: {
             Text(label)
-                .font(.system(size: 14, weight: .bold))
+                .font(.system(size: 13, weight: .bold))
                 .foregroundColor(.white)
         }
     }
@@ -237,7 +227,7 @@ struct SmallPadButton: View {
     @Binding var state: ControllerState
 
     var body: some View {
-        PressButton(size: 44) { pressed in
+        PressButton(size: 42) { pressed in
             if pressed {
                 state.buttons |= button.rawValue
             } else {
@@ -245,13 +235,13 @@ struct SmallPadButton: View {
             }
         } label: {
             Image(systemName: icon)
-                .font(.system(size: 16, weight: .bold))
+                .font(.system(size: 15, weight: .bold))
                 .foregroundColor(.white)
         }
     }
 }
 
-/// A button that reports press/release (not just tap).
+/// A button that reports press/release (not just tap) and fires haptics.
 struct PressButton<Label: View>: View {
     let size: CGFloat
     var height: CGFloat? = nil
@@ -279,10 +269,13 @@ struct PressButton<Label: View>: View {
                 Group {
                     if cornerRadius > 0 {
                         RoundedRectangle(cornerRadius: cornerRadius)
-                            .fill(Color.white.opacity(pressed ? 0.38 : 0.16))
+                            .fill(Color.white.opacity(pressed ? 0.34 : 0.14))
+                            .overlay(RoundedRectangle(cornerRadius: cornerRadius)
+                                .stroke(Theme.accent.opacity(pressed ? 0.65 : 0.25), lineWidth: 1.5))
                     } else {
                         Circle()
-                            .fill(Color.white.opacity(pressed ? 0.38 : 0.16))
+                            .fill(Color.white.opacity(pressed ? 0.34 : 0.14))
+                            .overlay(Circle().stroke(Theme.accent.opacity(pressed ? 0.65 : 0.25), lineWidth: 1.5))
                     }
                 }
             )
@@ -292,6 +285,7 @@ struct PressButton<Label: View>: View {
                     .onChanged { _ in
                         if !pressed {
                             pressed = true
+                            Haptics.tap()
                             callback(true)
                         }
                     }

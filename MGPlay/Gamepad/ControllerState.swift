@@ -43,6 +43,12 @@ struct ControllerState: Equatable {
     var rightX: Int16 = 0
     var rightY: Int16 = 0
 
+    // Touchpad: one active touch is enough for remote play
+    var touchActive: Bool = false
+    var touchId: UInt8 = 0
+    var touchX: UInt16 = 0    // 0...1919
+    var touchY: UInt16 = 0    // 0...941
+
     // Motion (unused by the virtual pad, filled by physical controllers)
     var gyroX: Float = 0, gyroY: Float = 0, gyroZ: Float = 0
     var accelX: Float = 0, accelY: Float = 0, accelZ: Float = 0
